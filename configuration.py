@@ -1,5 +1,8 @@
+import logging
 import os
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG = {
     "mqtt_broker": "localhost",
@@ -17,7 +20,7 @@ DEFAULT_CONFIG = {
     "lidar_publish_interval_s": .1,
     "oak_publish_interval_s": .1,
     "map_publish_interval_s": .1,
-    "map_resolution_m": 0.1,
+    "map_resolution_m": 0.05,
     "lidar_topic": "tourbot/v1/sensors/lidar/scan",
     "oak_topic": "tourbot/v1/sensors/oak/scan",
     "map_topic": "tourbot/v1/maps/snapshot",
@@ -30,6 +33,7 @@ DEFAULT_CONFIG = {
 def get_config_value(key: str) -> Any:
     """Retrieve a configuration value with a fallback to the default."""
     try:
-        return DEFAULT_CONFIG.get(key)
-    except KeyError:
-        raise ValueError(f"Configuration key not found: {key}")
+        return DEFAULT_CONFIG[key]
+    except KeyError as error:
+        logger.error("Configuration key not found: %s", key)
+        raise ValueError(f"Configuration key not found: {key}") from error

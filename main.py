@@ -1,3 +1,4 @@
+import logging
 import time
 import threading
 
@@ -13,6 +14,12 @@ from services.plc.plc_motor_client import PLCMotorClient
 
 def test_subscribe(message: Message) -> None:
     print("callback received: ", message.payload)
+
+logger = logging.getLogger(__name__)
+
+
+def test_subscribe(message: Message) -> None:
+    logger.info("Callback received: %s", message.payload)
 
 def main():
     client = Client(qos=0, retain=False, process_id="main")
@@ -40,4 +47,5 @@ def main():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     main()
