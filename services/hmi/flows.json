@@ -14,8 +14,8 @@
         "group": "ui_group_controls",
         "name": "TAKE MANUAL CONTROL",
         "label": "TAKE MANUAL CONTROL",
-        "order": 2,
-        "width": 6,
+        "order": 1,
+        "width": "5",
         "height": "1",
         "emulateClick": false,
         "tooltip": "",
@@ -53,7 +53,7 @@
         "group": "ui_group_controls",
         "name": "FORWARD",
         "label": "",
-        "order": 4,
+        "order": 3,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -92,7 +92,7 @@
         "group": "ui_group_controls",
         "name": "REVERSE",
         "label": "",
-        "order": 12,
+        "order": 9,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -131,7 +131,7 @@
         "group": "ui_group_controls",
         "name": "STOP",
         "label": "",
-        "order": 8,
+        "order": 6,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -168,10 +168,10 @@
         "type": "ui-button",
         "z": "ee5baa48c91ec01d",
         "group": "ui_group_controls",
-        "name": "RELEASE TO AUTO",
-        "label": "RELEASE TO AUTO",
-        "order": 14,
-        "width": 6,
+        "name": "RELEASE TO IDLE",
+        "label": "RELEASE TO IDLE",
+        "order": 11,
+        "width": "5",
         "height": "1",
         "emulateClick": false,
         "tooltip": "",
@@ -194,7 +194,7 @@
         "enablePointerup": false,
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
-        "x": 320,
+        "x": 310,
         "y": 720,
         "wires": [
             [
@@ -238,7 +238,8 @@
         "y": 520,
         "wires": [
             [
-                "03a6fae781f9f73b"
+                "03a6fae781f9f73b",
+                "31e36449dd3b62f7"
             ]
         ]
     },
@@ -247,10 +248,10 @@
         "type": "ui-text",
         "z": "ee5baa48c91ec01d",
         "group": "ui_group_status",
-        "order": 2,
+        "order": 1,
         "width": "6",
         "height": "1",
-        "name": "Ser9 Response",
+        "name": "[Robot Control] SER9 Response",
         "label": "Latest controller response: ",
         "layout": "",
         "style": false,
@@ -261,7 +262,7 @@
         "className": "plc-response",
         "value": "payload",
         "valueType": "msg",
-        "x": 1720,
+        "x": 1810,
         "y": 520,
         "wires": []
     },
@@ -283,23 +284,13 @@
         "wires": []
     },
     {
-        "id": "e8004d6c147a853a",
-        "type": "comment",
-        "z": "ee5baa48c91ec01d",
-        "name": "SAFETY / commissioning notes",
-        "info": "This flow is an example integration and must be tested with the motors mechanically disabled or safely isolated first. \nThe dashboard STOP button is NOT an emergency stop. Keep a hardwired safety circuit. In the supplied Arduino code, \nhandleTCPClient() blocks in a while(client.connected()) loop, which can delay polling the physical stop/E-stop \ninputs while connected. Fix that firmware behavior before live operation. The RELEASE_TO_AUTO command switches \nto AUTO_CYCLE in the supplied code; verify this behavior is intended before using the button. TCP request behavior \nand response timeout must be verified against your installed Node-RED version and P1AM firmware.",
-        "x": 790,
-        "y": 680,
-        "wires": []
-    },
-    {
         "id": "3172e0c3d8f148de",
         "type": "ui-button",
         "z": "ee5baa48c91ec01d",
         "group": "ui_group_home",
         "name": "MANUAL CONTROL",
         "label": "Manual Control",
-        "order": 2,
+        "order": 1,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -343,7 +334,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "\n/* =================================\n   INDUSTRIAL ROBOT CONTROL THEME\n   ================================= */\n\n:root {\n    --robot-bg: #111827;\n    --robot-panel: #1f2937;\n    --robot-border: #374151;\n    --robot-text: #f3f4f6;\n    --robot-muted: #9ca3af;\n    --robot-green: #16a34a;\n    --robot-red: #dc2626;\n    --robot-blue: #2563eb;\n}\n\n/* Main page background */\n.v-main {\n    background: var(--robot-bg) !important;\n    color: var(--robot-text);\n}\n\n/* Dashboard group panels */\n.nrdb-ui-group {\n    overflow: hidden;\n}\n\n/* Panel headings */\n.nrdb-ui-group .v-card-title {\n    color: var(--robot-text);\n    font-weight: 700;\n    letter-spacing: 0.04em;\n}\n\n/* Standard dashboard buttons */\n.nrdb-ui-button .v-btn {\n    min-height: 54px;\n    border-radius: 9px !important;\n    font-size: 15px;\n    font-weight: 700;\n    letter-spacing: 0.04em;\n    text-transform: uppercase;\n    transition: filter 0.15s ease;\n}\n\n/* Subtle hover feedback */\n.nrdb-ui-button .v-btn:hover {\n    filter: brightness(1.15);\n}\n\n/* Inputs and sliders */\n.nrdb-ui-slider,\n.nrdb-ui-text-input,\n.nrdb-ui-numeric-input {\n    color: var(--robot-text);\n}\n\n/* Consistent spacing */\n.nrdb-ui-group .v-card-text {\n    padding: 16px;\n}\n\n/* Make controls easier to use on touchscreens */\n@media (pointer: coarse) {\n    .nrdb-ui-button .v-btn {\n        min-height: 64px;\n        font-size: 17px;\n    }\n}\n",
+        "format": "\n/* =================================\n   INDUSTRIAL ROBOT CONTROL THEME\n   ================================= */\n\n:root {\n    --robot-bg: #111827;\n    --robot-panel: #1f2937;\n    --robot-border: #374151;\n    --robot-text: #f3f4f6;\n    --robot-muted: #9ca3af;\n    --robot-green: #16a34a;\n    --robot-red: #dc2626;\n    --robot-blue: #2563eb;\n}\n\n/* Main page background */\n.v-main {\n    background: var(--robot-bg) !important;\n    color: var(--robot-text);\n}\n\n/* Dashboard group panels */\n.nrdb-ui-group {\n    overflow: hidden;\n}\n\n/* Panel headings */\n.nrdb-ui-group .v-card-title {\n    color: var(--robot-text);\n    font-weight: 700;\n    letter-spacing: 0.04em;\n}\n\n/* Standard dashboard buttons */\n.nrdb-ui-button .v-btn {\n    min-height: 54px;\n    border-radius: 9px !important;\n    font-size: 15px;\n    font-weight: 700;\n    letter-spacing: 0.04em;\n    text-transform: uppercase;\n    transition: filter 0.15s ease;\n}\n\n/* Subtle hover feedback */\n.nrdb-ui-button .v-btn:hover {\n    filter: brightness(1.15);\n}\n\n/* Inputs and sliders */\n.nrdb-ui-slider,\n.nrdb-ui-text-input,\n.nrdb-ui-numeric-input {\n    color: var(--robot-text);\n}\n\n/* Consistent spacing */\n.nrdb-ui-group .v-card-text {\n    padding: 16px;\n}\n\n/* Make controls easier to use on touchscreens */\n@media (pointer: coarse) {\n    .nrdb-ui-button .v-btn {\n        min-height: 64px;\n        font-size: 17px;\n    }\n}\n\n.home-btn .v-btn{\n    background-color: rgba(51, 78, 104, 0.75);\n    border: 1px solid rgba(100, 160, 210, 1);\n}\n",
         "noerr": 0,
         "storeOutMessages": true,
         "passthru": true,
@@ -363,7 +354,7 @@
         "group": "ui_group_controls",
         "name": "LEFT",
         "label": "",
-        "order": 7,
+        "order": 5,
         "width": "1",
         "height": "1",
         "emulateClick": false,
@@ -402,7 +393,7 @@
         "group": "ui_group_controls",
         "name": "RIGHT",
         "label": "",
-        "order": 9,
+        "order": 7,
         "width": "1",
         "height": "1",
         "emulateClick": false,
@@ -441,7 +432,7 @@
         "group": "ui_group_controls",
         "name": "HOME",
         "label": "HOME",
-        "order": 16,
+        "order": 13,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -500,6 +491,7 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 560,
         "y": 760,
         "wires": [
@@ -533,6 +525,7 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 720,
         "y": 240,
         "wires": [
@@ -546,7 +539,7 @@
         "group": "ui_group_home",
         "name": "AUTONOMOUS",
         "label": "Autonomous",
-        "order": 3,
+        "order": 2,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -585,7 +578,7 @@
         "group": "ui_group_home",
         "name": "SYSTEM STATUS",
         "label": "SYSTEM STATUS",
-        "order": 5,
+        "order": 4,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -624,7 +617,7 @@
         "group": "ui_group_home",
         "name": "SETTINGS",
         "label": "SETTINGS",
-        "order": 4,
+        "order": 3,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -683,6 +676,7 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 720,
         "y": 280,
         "wires": [
@@ -716,6 +710,7 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 720,
         "y": 320,
         "wires": [
@@ -749,6 +744,7 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 720,
         "y": 360,
         "wires": [
@@ -763,7 +759,7 @@
         "page": "",
         "ui": "",
         "name": "Main Menu Styling",
-        "order": 6,
+        "order": 5,
         "width": "0",
         "height": "0",
         "head": "",
@@ -791,7 +787,7 @@
         "width": 0,
         "height": 0,
         "head": "",
-        "format": "/* STOP button — high visibility */\n.stop-btn .v-btn {\n    background-color:  rgba(255, 0, 0, 0.8);\n    border: 1px solid rgba(255, 150, 150, 1)  \n}\n\n/* Movement buttons */\n.forward-btn .v-btn,\n.reverse-btn .v-btn {\n    background: rgba(0, 255, 68, 0.4);\n    border: 1px solid rgba(0, 255, 68, 1);\n}\n\n/* Turning buttons */\n.turn-btn .v-btn {\n    background-color: rgba(0, 113, 68, 0.4);\n    border: 1px solid rgba(0, 150, 68, 1);\n}\n\n.control-btn .v-btn {\n    background-color: rgba(0, 150, 255, 0.4);\n    border: 1px solid rgba(0, 150, 255, 1);\n}\n\n.home-btn .v-btn{\n    background-color: rgba(51, 78, 104, 0.75);\n    border: 1px solid rgba(100, 160, 210, 1);\n}",
+        "format": "/* STOP button — high visibility */\n.stop-btn .v-btn {\n    background-color:  rgba(255, 0, 0, 0.8);\n    border: 1px solid rgba(255, 150, 150, 1)  \n}\n\n/* Movement buttons */\n.forward-btn .v-btn,\n.reverse-btn .v-btn {\n    background: rgba(0, 255, 68, 0.4);\n    border: 1px solid rgba(0, 255, 68, 1);\n}\n\n/* Turning buttons */\n.turn-btn .v-btn {\n    background-color: rgba(0, 113, 68, 0.4);\n    border: 1px solid rgba(0, 150, 68, 1);\n}\n\n.control-btn .v-btn {\n    background-color: rgba(0, 150, 255, 0.4);\n    border: 1px solid rgba(0, 150, 255, 1);\n}",
         "noerr": 0,
         "storeOutMessages": true,
         "passthru": true,
@@ -808,21 +804,22 @@
         "id": "712f901f132f2748",
         "type": "ui-template",
         "z": "ee5baa48c91ec01d",
-        "group": "ae3f045a2bbe571b",
-        "page": "",
+        "group": "",
+        "page": "d42a329cdaa9ce12",
         "ui": "",
         "name": "Autonomous Placeholder",
-        "order": 2,
+        "order": 1,
         "width": "6",
         "height": "2",
         "head": "",
-        "format": "<div class=\"placeholder-page\"><h2>Autonomous Mode</h2><p>This page is reserved for autonomous route selection and navigation controls.</p></div><style>.placeholder-page{padding:24px;color:#f3f4f6;text-align:center}.placeholder-page p{color:#9ca3af}</style>",
+        "format": ".start-auto-btn .v-btn{\n    background: rgba(0, 255, 68, 0.4);\n    border: 1px solid rgba(0, 255, 68, 1);\n}\n\n.end-auto-btn .v-btn {\n    background-color:  rgba(255, 0, 0, 0.8);\n    border: 1px solid rgba(255, 150, 150, 1)  \n}",
+        "noerr": 0,
         "storeOutMessages": true,
         "passthru": true,
         "resendOnRefresh": true,
-        "templateScope": "local",
+        "templateScope": "page:style",
         "className": "",
-        "x": 320,
+        "x": 330,
         "y": 820,
         "wires": [
             []
@@ -835,7 +832,7 @@
         "group": "ae3f045a2bbe571b",
         "name": "AUTONOMOUS HOME",
         "label": "HOME",
-        "order": 3,
+        "order": 5,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -859,8 +856,8 @@
         "enablePointerup": false,
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
-        "x": 320,
-        "y": 860,
+        "x": 330,
+        "y": 940,
         "wires": [
             [
                 "3236a62694651f7b"
@@ -880,7 +877,7 @@
         "finalize": "",
         "libs": [],
         "x": 570,
-        "y": 860,
+        "y": 940,
         "wires": [
             [
                 "e2966a187baf78c2"
@@ -894,8 +891,9 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 760,
-        "y": 860,
+        "y": 940,
         "wires": [
             []
         ]
@@ -908,7 +906,7 @@
         "page": "",
         "ui": "",
         "name": "System Status Placeholder",
-        "order": 2,
+        "order": 1,
         "width": "6",
         "height": "2",
         "head": "",
@@ -919,7 +917,7 @@
         "templateScope": "local",
         "className": "",
         "x": 320,
-        "y": 940,
+        "y": 1060,
         "wires": [
             []
         ]
@@ -931,7 +929,7 @@
         "group": "f1510818c1243c7a",
         "name": "STATUS HOME",
         "label": "HOME",
-        "order": 3,
+        "order": 2,
         "width": "2",
         "height": "1",
         "emulateClick": false,
@@ -953,7 +951,7 @@
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
         "x": 320,
-        "y": 980,
+        "y": 1100,
         "wires": [
             [
                 "0d6fd08d343baf3e"
@@ -970,7 +968,7 @@
         "timeout": 0,
         "noerr": 0,
         "x": 520,
-        "y": 980,
+        "y": 1100,
         "wires": [
             [
                 "12c961c4858fd840"
@@ -984,8 +982,9 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 700,
-        "y": 980,
+        "y": 1100,
         "wires": [
             []
         ]
@@ -998,7 +997,7 @@
         "page": "",
         "ui": "",
         "name": "Settings Placeholder",
-        "order": 2,
+        "order": 1,
         "width": "6",
         "height": "2",
         "head": "",
@@ -1009,7 +1008,7 @@
         "templateScope": "local",
         "className": "",
         "x": 320,
-        "y": 1060,
+        "y": 1180,
         "wires": [
             []
         ]
@@ -1021,7 +1020,7 @@
         "group": "e99e0752f6faf15b",
         "name": "SETTINGS HOME",
         "label": "HOME",
-        "order": 3,
+        "order": 2,
         "width": "2",
         "height": "1",
         "className": "home-btn",
@@ -1033,7 +1032,7 @@
         "topicType": "msg",
         "enableClick": true,
         "x": 320,
-        "y": 1100,
+        "y": 1220,
         "wires": [
             [
                 "b586d3d10ec3a1f0"
@@ -1050,7 +1049,7 @@
         "timeout": 0,
         "noerr": 0,
         "x": 520,
-        "y": 1100,
+        "y": 1220,
         "wires": [
             [
                 "e6e332d58ac3deb1"
@@ -1064,8 +1063,9 @@
         "name": "",
         "ui": "ui_base_robot",
         "events": "all",
+        "outputs": 1,
         "x": 700,
-        "y": 1100,
+        "y": 1220,
         "wires": [
             []
         ]
@@ -1111,11 +1111,112 @@
         ]
     },
     {
+        "id": "ca0872f48b143761",
+        "type": "ui-button",
+        "z": "ee5baa48c91ec01d",
+        "group": "ae3f045a2bbe571b",
+        "name": "START_AUTONOMOUS",
+        "label": "",
+        "order": 1,
+        "width": "2",
+        "height": "1",
+        "emulateClick": false,
+        "tooltip": "Return to Main Menu",
+        "color": "",
+        "bgcolor": "",
+        "className": "start-auto-btn",
+        "icon": "mdi-play-circle-outline",
+        "iconPosition": "left",
+        "payload": "START_AUTONOMOUS",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 330,
+        "y": 860,
+        "wires": [
+            [
+                "4e0bd2a2a1e84b2f"
+            ]
+        ]
+    },
+    {
+        "id": "c01b1826f6ab1721",
+        "type": "ui-button",
+        "z": "ee5baa48c91ec01d",
+        "group": "ae3f045a2bbe571b",
+        "name": "END_AUTONOMOUS",
+        "label": "",
+        "order": 2,
+        "width": "2",
+        "height": "1",
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "#ffffff",
+        "bgcolor": "#b91c1c",
+        "className": "end-auto-btn",
+        "icon": "alert-octagon",
+        "iconPosition": "left",
+        "payload": "END_AUTONOMOUS",
+        "payloadType": "str",
+        "topic": "",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 320,
+        "y": 900,
+        "wires": [
+            [
+                "4e0bd2a2a1e84b2f"
+            ]
+        ]
+    },
+    {
+        "id": "31e36449dd3b62f7",
+        "type": "ui-text",
+        "z": "ee5baa48c91ec01d",
+        "group": "54df8c7a938f13e3",
+        "order": 1,
+        "width": "6",
+        "height": "1",
+        "name": "[Autonomous] SER9 Response",
+        "label": "Latest controller response: ",
+        "layout": "",
+        "style": false,
+        "font": "",
+        "fontSize": "",
+        "color": "#000000",
+        "wrapText": false,
+        "className": "plc-response",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1810,
+        "y": 460,
+        "wires": []
+    },
+    {
         "id": "ui_group_controls",
         "type": "ui-group",
         "name": "Manual Controls - For Motor Testing",
         "page": "ui_page_robot",
-        "width": "6",
+        "width": "4",
         "height": "4",
         "order": 1,
         "showTitle": true,
@@ -1123,6 +1224,7 @@
         "visible": "true",
         "disabled": "false",
         "groupType": "default",
+        "keepLoaded": false,
         "tab": ""
     },
     {
@@ -1204,22 +1306,55 @@
         "tabs": [],
         "order": 2,
         "className": "",
-        "visible": "true",
-        "disabled": "false"
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "d42a329cdaa9ce12",
+        "type": "ui-page",
+        "name": "Autonomous",
+        "ui": "ui_base_robot",
+        "path": "/autonomous",
+        "icon": "transit-connection",
+        "layout": "grid",
+        "theme": "ui_theme_robot",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "6"
+            },
+            {
+                "name": "Tablet",
+                "px": "640",
+                "cols": "8"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "order": 3,
+        "className": "",
+        "visible": true,
+        "disabled": false
     },
     {
         "id": "ae3f045a2bbe571b",
         "type": "ui-group",
         "name": "Autonomous",
         "page": "d42a329cdaa9ce12",
-        "width": "6",
-        "height": "4",
+        "width": "4",
+        "height": "3",
         "order": 1,
         "showTitle": true,
         "className": "",
         "visible": "true",
         "disabled": "false",
         "groupType": "default",
+        "keepLoaded": false,
         "tab": ""
     },
     {
@@ -1284,6 +1419,22 @@
         "sessionExpiry": ""
     },
     {
+        "id": "54df8c7a938f13e3",
+        "type": "ui-group",
+        "name": "SER9 Response",
+        "page": "d42a329cdaa9ce12",
+        "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
         "id": "ui_page_home",
         "type": "ui-page",
         "name": "Main Menu",
@@ -1333,38 +1484,6 @@
             "groupBorderRadius": "4px",
             "widgetGap": "12px"
         }
-    },
-    {
-        "id": "d42a329cdaa9ce12",
-        "type": "ui-page",
-        "name": "Autonomous",
-        "ui": "ui_base_robot",
-        "path": "/autonomous",
-        "icon": "transit-connection",
-        "layout": "grid",
-        "theme": "ui_theme_robot",
-        "breakpoints": [
-            {
-                "name": "Default",
-                "px": "0",
-                "cols": "6"
-            },
-            {
-                "name": "Tablet",
-                "px": "640",
-                "cols": "8"
-            },
-            {
-                "name": "Desktop",
-                "px": "1024",
-                "cols": "12"
-            }
-        ],
-        "tabs": [],
-        "order": 3,
-        "className": "",
-        "visible": true,
-        "disabled": false
     },
     {
         "id": "a14759b09ac477be",
@@ -1431,11 +1550,11 @@
         "disabled": false
     },
     {
-        "id": "43db17d263748350",
+        "id": "51087218bae9c7ec",
         "type": "global-config",
         "env": [],
         "modules": {
-            "@flowfuse/node-red-dashboard": "1.34.0"
+            "@flowfuse/node-red-dashboard": "1.37.0"
         }
     }
 ]

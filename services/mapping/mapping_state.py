@@ -173,17 +173,18 @@ class MappingState:
                     self._static_lidar_pose.y,
                     self._static_lidar_pose.heading_degrees,
                 )
-            boundary = self.tourbot_boundary_vertices(
+            footprint_cells = self.tourbot_footprint_cells(
                 grid_x,
                 grid_y,
                 heading_degrees,
             )
-            self._include_bounds(
-                math.floor(min(point["x"] for point in boundary)),
-                math.floor(min(point["y"] for point in boundary)),
-                math.ceil(max(point["x"] for point in boundary)) - 1,
-                math.ceil(max(point["y"] for point in boundary)) - 1,
-            )
+            if footprint_cells:
+                self._include_bounds(
+                    min(cell[0] for cell in footprint_cells),
+                    min(cell[1] for cell in footprint_cells),
+                    max(cell[0] for cell in footprint_cells),
+                    max(cell[1] for cell in footprint_cells),
+                )
             self._record_pose(
                 self._current_pose
             )
@@ -224,7 +225,8 @@ class MappingState:
                 grid[grid_y][grid_x] = value
 
             pose: dict[str, int | float] | None = None
-            robot_boundary: list[dict[str, float]] | None = None
+            robot_edge_cells: list[dict[str, int]] | None = None
+            robot_forward_edge_cells: list[dict[str, int]] | None = None
             if self._current_pose is not None:
                 pose = {
                     "x": math.floor(self._current_pose.x) - min_x,
@@ -232,35 +234,42 @@ class MappingState:
                     "orientation": self._current_pose.heading_degrees,
                 }
                 robot_cells = self.tourbot_footprint_cells(
-                    self._current_pose.x - min_x,
-                    self._current_pose.y - min_y,
+                    self._current_pose.x,
+                    self._current_pose.y,
                     self._current_pose.heading_degrees,
-                    width,
-                    height,
                 )
-                for x, y in robot_cells:
-                    grid[height - 1 - y][x] = 1
-                robot_boundary = [
+                for world_x, world_y in robot_cells:
+                    grid[max_y - world_y][world_x - min_x] = 1
+                edge_cells, forward_edge_cells = self._tourbot_edge_cells(
+                    robot_cells,
+                    self._current_pose.x,
+                    self._current_pose.y,
+                    self._current_pose.heading_degrees,
+                )
+                robot_edge_cells = [
                     {
-                        "x": point["x"] - min_x,
-                        "y": max_y + 1 - point["y"],
+                        "x": x - min_x,
+                        "y": max_y - y,
                     }
-                    for point in self.tourbot_boundary_vertices(
-                        self._current_pose.x,
-                        self._current_pose.y,
-                        self._current_pose.heading_degrees,
-                    )
+                    for x, y in sorted(edge_cells)
+                ]
+                robot_forward_edge_cells = [
+                    {
+                        "x": x - min_x,
+                        "y": max_y - y,
+                    }
+                    for x, y in sorted(forward_edge_cells)
                 ]
 
             return {
                 "map": grid,
-                "resolution_m": self.map_resolution_m,
                 "map_origin": {
                     "x": min_x * self.map_resolution_m,
                     "y": min_y * self.map_resolution_m,
                 },
                 "pose": pose,
-                "robot_boundary": robot_boundary,
+                "tourbot_edge": robot_edge_cells,
+                "tourbot_forward_edge": robot_forward_edge_cells,
             }
 
     def _record_pose(self, sample: PoseSample) -> None:
@@ -524,8 +533,6 @@ class MappingState:
         center_x: float,
         center_y: float,
         heading_degrees: float,
-        map_width: int,
-        map_height: int,
     ) -> set[tuple[int, int]]:
         angle = math.radians(heading_degrees)
         forward_x = math.sin(angle)
@@ -534,11 +541,17 @@ class MappingState:
         side_y = -math.sin(angle)
         half_length = self._base_length_cells / 2.0
         half_width = self._base_width_cells / 2.0
+        extent_x = abs(forward_x) * half_length + abs(side_x) * half_width
+        extent_y = abs(forward_y) * half_length + abs(side_y) * half_width
+        min_x = math.floor(center_x - extent_x) - 1
+        min_y = math.floor(center_y - extent_y) - 1
+        max_x = math.ceil(center_x + extent_x) + 1
+        max_y = math.ceil(center_y + extent_y) + 1
 
         cells: set[tuple[int, int]] = set()
-        for y in range(map_height):
+        for y in range(min_y, max_y + 1):
             offset_y = y + 0.5 - center_y
-            for x in range(map_width):
+            for x in range(min_x, max_x + 1):
                 offset_x = x + 0.5 - center_x
                 forward_offset = offset_x * forward_x + offset_y * forward_y
                 side_offset = offset_x * side_x + offset_y * side_y
@@ -549,12 +562,24 @@ class MappingState:
                     cells.add((x, y))
         return cells
 
-    def tourbot_boundary_vertices(
+    def _tourbot_edge_cells(
         self,
+        footprint_cells: set[tuple[int, int]],
         center_x: float,
         center_y: float,
         heading_degrees: float,
-    ) -> list[dict[str, float]]:
+    ) -> tuple[set[tuple[int, int]], set[tuple[int, int]]]:
+        edge_cells = {
+            cell
+            for cell in footprint_cells
+            if any(
+                (cell[0] + offset_x, cell[1] + offset_y) not in footprint_cells
+                for offset_x in (-1, 0, 1)
+                for offset_y in (-1, 0, 1)
+                if offset_x != 0 or offset_y != 0
+            )
+        }
+
         angle = math.radians(heading_degrees)
         forward_x = math.sin(angle)
         forward_y = math.cos(angle)
@@ -562,25 +587,21 @@ class MappingState:
         side_y = -math.sin(angle)
         half_length = self._base_length_cells / 2.0
         half_width = self._base_width_cells / 2.0
+        forward_cell_radius = (abs(forward_x) + abs(forward_y)) / 2.0
+        side_cell_radius = (abs(side_x) + abs(side_y)) / 2.0
+        forward_edge_cells: set[tuple[int, int]] = set()
+        for x, y in edge_cells:
+            offset_x = x + 0.5 - center_x
+            offset_y = y + 0.5 - center_y
+            forward_offset = offset_x * forward_x + offset_y * forward_y
+            side_offset = offset_x * side_x + offset_y * side_y
+            if (
+                forward_offset + forward_cell_radius >= half_length - 1e-9
+                and abs(side_offset) <= half_width + side_cell_radius + 1e-9
+            ):
+                forward_edge_cells.add((x, y))
 
-        return [
-            {
-                "x": center_x + forward_x * half_length - side_x * half_width,
-                "y": center_y + forward_y * half_length - side_y * half_width,
-            },
-            {
-                "x": center_x + forward_x * half_length + side_x * half_width,
-                "y": center_y + forward_y * half_length + side_y * half_width,
-            },
-            {
-                "x": center_x - forward_x * half_length + side_x * half_width,
-                "y": center_y - forward_y * half_length + side_y * half_width,
-            },
-            {
-                "x": center_x - forward_x * half_length - side_x * half_width,
-                "y": center_y - forward_y * half_length - side_y * half_width,
-            },
-        ]
+        return edge_cells, forward_edge_cells
 
     @staticmethod
     def quaternion_to_map_heading_deg(orientation: dict[str, float]) -> float:

@@ -1,22 +1,27 @@
-The current primary code repository for the tourbot project. 
+The current primary code repository for the tourbot project.
 
 # Running it:
+
 On the first time, go through the relevant deployment instructions, make sure you have Mosquitto running then run the following in the repository's directory.
 
 ## Windows
-``` 
+
+```
 .\.venv\Scripts\Activate.ps1
 python main.py
 ```
 
 ## Linux
+
 ```
 source .venv/bin/activate
 python3 main.py
 ```
 
-# Deployment Instructions: 
+# Deployment Instructions:
+
 ## Windows
+
 ```
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -25,6 +30,7 @@ python -m pip install -r requirements.txt
 ```
 
 ## Linux
+
 ```
 apt install python3.13-venv
 python3 -m venv .venv
@@ -37,9 +43,8 @@ python3 -m pip install -r requirements.txt
 
 Open /etc/udev/rules.d/80-movidius.rules and add
 `SUBSYSTEM=="usb", ATTRS{idVendor}=="03e7", MODE="0666"`
-then run 
+then run
 `sudo udevadm control --reload-rules && sudo udevadm trigger`
-
 
 ### LiDAR serial port
 

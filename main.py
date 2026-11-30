@@ -9,6 +9,11 @@ import services.oak.oak_data_collection as oak
 import services.lidar.lidar_data_collection as lidar
 from services.hmi.hmi_interface import HMIInterface
 import services.mapping.mapping as mapping
+from services.navigation.navigation import NavigationService
+from services.plc.plc_motor_client import PLCMotorClient
+
+def test_subscribe(message: Message) -> None:
+    print("callback received: ", message.payload)
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +25,13 @@ def main():
     client = Client(qos=0, retain=False, process_id="main")
     hmi_interface = HMIInterface(client)
     hmi_interface.start()
+
+    plc = PLCMotorClient(host="192.168.0.2", port=5005)
+    plc.connect()
+
+    navigation_service = NavigationService(hmi_interface, plc, client)
+    navigationThread = threading.Thread(target=navigation_service.start)
+    navigationThread.start()
 
     #client.subscribe(get_config_value("oak_topic"), test_subscribe)
     oakThread = threading.Thread(target=oak.stream_data)
