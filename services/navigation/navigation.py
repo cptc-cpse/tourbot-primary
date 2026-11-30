@@ -6,7 +6,6 @@ from communication.message import Message
 from communication.mqtt_client import Client
 from configuration import get_config_value
 from services.hmi.hmi_interface import HMIInterface
-from services.mapping.mapping_state import TOURBOT_BASE_LENGTH_M
 from services.plc.plc_motor_client import PLCMotorClient
 
 '''
@@ -76,15 +75,16 @@ class NavigationService:
                 self.manual_navigation()
     
     def process_hmi_input(self):
-        if self.hmi.latest_command == self.last_sent_command:
+        latest_command = self.hmi.latest_command
+        if latest_command == self.last_sent_command:
             pass
-        elif self.hmi.latest_command in {
+        elif latest_command in {
                                             "TAKE_CONTROL", 
                                             "RELEASE_CONTROL", 
                                             "START_AUTONOMOUS", 
                                             "END_AUTONOMOUS"
                                         }:
-            self.update_navigation_state()
+            self.update_navigation_state(latest_command)
         else:
             self.navigate()
 
@@ -135,8 +135,8 @@ class NavigationService:
         with self._map_lock:
             return self._latest_map
 
-    # Read the robot’s heading from the map checks cells one robot-width ahead of each cell, 
-    # and returns True if any checked cell is nonzero.
+    # Check cells along the tourbot's forward edge through the configured detection range,
+    # and returns true if any checked cell contains an obstacle.
     def detect_obstacle(self) -> bool:
         latest_map = self.get_latest_map()
         if latest_map is None:
@@ -144,7 +144,15 @@ class NavigationService:
 
         grid = latest_map.get("map")
         pose = latest_map.get("pose")
-        if not grid or not pose:
+        forward_edge = latest_map.get("tourbot_forward_edge")
+        if (
+            not isinstance(grid, list)
+            or not grid
+            or not isinstance(grid[0], list)
+            or not isinstance(pose, dict)
+            or not isinstance(forward_edge, list)
+            or not forward_edge
+        ):
             return False
 
         heading = pose.get("orientation")
@@ -155,20 +163,46 @@ class NavigationService:
         ):
             return False
 
-        cells_ahead = max(1, round(TOURBOT_BASE_LENGTH_M / latest_map["resolution_m"]),)
-        heading_radians = math.radians(heading)
-        column_offset = round(cells_ahead * math.sin(heading_radians))
-        # Map rows increase south while columns increase east.
-        row_offset = round(-cells_ahead * math.cos(heading_radians))
+        edge_cells = []
+        for cell in forward_edge:
+            if not isinstance(cell, dict):
+                return False
+            column = cell.get("x")
+            row = cell.get("y")
+            if (
+                isinstance(column, bool)
+                or not isinstance(column, int)
+                or isinstance(row, bool)
+                or not isinstance(row, int)
+            ):
+                return False
+            edge_cells.append((column, row))
 
-        target_row = pose["y"] + row_offset
-        target_column = pose["x"] + column_offset
+        detection_range = float(get_config_value("obstacle_detection_range_m"))
+        resolution = get_config_value("map_resolution_m")
         if (
-            0 <= target_row < len(grid)
-            and 0 <= target_column < len(grid[0])
+            isinstance(resolution, bool)
+            or not isinstance(resolution, (int, float))
+            or not math.isfinite(resolution)
+            or resolution <= 0
         ):
-            target_value = grid[target_row][target_column]
-            return target_value not in (0, 1)
+            return False
+
+        cells_ahead = max(1, round(detection_range / resolution))
+        heading_radians = math.radians(heading)
+        for distance in range(cells_ahead + 1):
+            column_offset = round(distance * math.sin(heading_radians))
+            # Map rows increase south while columns increase east.
+            row_offset = round(-distance * math.cos(heading_radians))
+            for edge_column, edge_row in edge_cells:
+                target_row = edge_row + row_offset
+                target_column = edge_column + column_offset
+                if (
+                    0 <= target_row < len(grid)
+                    and 0 <= target_column < len(grid[target_row])
+                    and grid[target_row][target_column] not in (0, 1)
+                ):
+                    return True
 
         return False
 
