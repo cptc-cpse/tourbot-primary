@@ -6,7 +6,7 @@ from communication.message import Message
 from communication.mqtt_client import Client
 from configuration import get_config_value
 from services.hmi.hmi_interface import HMIInterface
-from services.mapping.mapping_state import TOURBOT_BASE_WIDTH_M
+from services.mapping.mapping_state import TOURBOT_BASE_LENGTH_M
 from services.plc.plc_motor_client import PLCMotorClient
 
 '''
@@ -144,19 +144,7 @@ class NavigationService:
 
         grid = latest_map.get("map")
         pose = latest_map.get("pose")
-        resolution = latest_map.get("resolution_m")
-        if (
-            not isinstance(grid, list)
-            or not grid
-            or not all(isinstance(row, list) for row in grid)
-            or not grid[0]
-            or any(len(row) != len(grid[0]) for row in grid)
-            or not isinstance(pose, dict)
-            or not isinstance(resolution, (int, float))
-            or isinstance(resolution, bool)
-            or not math.isfinite(resolution)
-            or resolution <= 0
-        ):
+        if not grid or not pose:
             return False
 
         heading = pose.get("orientation")
@@ -167,25 +155,20 @@ class NavigationService:
         ):
             return False
 
-        cells_ahead = max(1, round(TOURBOT_BASE_WIDTH_M / resolution))
+        cells_ahead = max(1, round(TOURBOT_BASE_LENGTH_M / latest_map["resolution_m"]),)
         heading_radians = math.radians(heading)
         column_offset = round(cells_ahead * math.sin(heading_radians))
         # Map rows increase south while columns increase east.
         row_offset = round(-cells_ahead * math.cos(heading_radians))
 
-        for row_index, row in enumerate(grid):
-            for column_index, value in enumerate(row):
-                if value != 1:
-                    continue
-
-                target_row = row_index + row_offset
-                target_column = column_index + column_offset
-                if (
-                    0 <= target_row < len(grid)
-                    and 0 <= target_column < len(row)
-                    and grid[target_row][target_column] != 0
-                ):
-                    return True
+        target_row = pose["y"] + row_offset
+        target_column = pose["x"] + column_offset
+        if (
+            0 <= target_row < len(grid)
+            and 0 <= target_column < len(grid[0])
+        ):
+            target_value = grid[target_row][target_column]
+            return target_value not in (0, 1)
 
         return False
 
