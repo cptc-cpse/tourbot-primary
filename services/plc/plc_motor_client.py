@@ -342,7 +342,7 @@ if __name__ == '__main__':
     logger.info("PLC Motor Client Test")
     logger.info("=" * 50)
     
-    client = PLCMotorClient(host='192.168.10.2', port=5005)
+    client = PLCMotorClient(host='192.168.0.2', port=5005)
     
     logger.info("Connecting to PLC at %s:%s...", client.host, client.port)
     if not client.connect():
