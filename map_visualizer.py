@@ -135,6 +135,12 @@ class MapVisualizer:
 
     def _on_map_message(self, message: Message) -> None:
         self._pending_grids.put(validate_grid(message.payload))
+        queue_depth = self._pending_grids.qsize()
+        if queue_depth > 100:
+            logger.warning(
+                "Map visualizer queue is saturated: pending_grids=%d",
+                queue_depth,
+            )
 
     def _drain_grid_queue(self) -> None:
         grid: list[list[int]] | None = None
@@ -251,19 +257,32 @@ class MapVisualizer:
 
 
 def main() -> None:
+    def run_named_thread(name: str, target) -> threading.Thread:
+        def run() -> None:
+            logger.info("Visualizer service thread starting: %s", name)
+            try:
+                target()
+            except Exception:
+                logger.exception("Visualizer service thread stopped unexpectedly: %s", name)
+                raise
+            else:
+                logger.info("Visualizer service thread stopped: %s", name)
+
+        thread = threading.Thread(target=run, name=name)
+        thread.start()
+        return thread
+
     client = Client(qos=0, retain=False, process_id="main")
     visualizer = MapVisualizer(client)
 
-    oak_thread = threading.Thread(target=oak.stream_data)
-    oak_thread.start()
+    run_named_thread("oak-data", oak.stream_data)
     try:
-        lidar_thread = threading.Thread(target=lidar.stream_data)
-        lidar_thread.start()
+        run_named_thread("lidar-data", lidar.stream_data)
     except SerialException:
         logger.exception("LiDAR not found")
-    map_thread = threading.Thread(target=mapping.maintain_map)
-    map_thread.start()
+    run_named_thread("mapping", mapping.maintain_map)
 
+    logger.info("Starting map visualizer UI")
     visualizer.run()
 
 

@@ -35,6 +35,7 @@ class NavigationService:
         self.obstacle_detected = False
         # The last command sent to the PLC interface
         self.last_sent_command = None
+        self._last_obstacle_log_state = False
 
         self._map_lock = Lock()
         self._latest_map = None
@@ -80,11 +81,11 @@ class NavigationService:
         if latest_command == self.last_sent_command:
             pass
         elif latest_command in {
-                                            "TAKE_CONTROL", 
-                                            "RELEASE_CONTROL", 
-                                            "START_AUTONOMOUS", 
-                                            "END_AUTONOMOUS"
-                                        }:
+                    "TAKE_CONTROL", 
+                    "RELEASE_CONTROL", 
+                    "START_AUTONOMOUS", 
+                    "END_AUTONOMOUS"
+                }:
             self.update_navigation_state(latest_command)
         else:
             self.navigate()
@@ -141,6 +142,9 @@ class NavigationService:
     def detect_obstacle(self) -> bool:
         latest_map = self.get_latest_map()
         if latest_map is None:
+            if self._last_obstacle_log_state:
+                logger.info("Obstacle log state cleared because no map snapshot is available")
+                self._last_obstacle_log_state = False
             return False
 
         grid = latest_map.get("map")
@@ -203,8 +207,20 @@ class NavigationService:
                     and 0 <= target_column < len(grid[target_row])
                     and grid[target_row][target_column] not in (0, 1)
                 ):
+                    if not self._last_obstacle_log_state:
+                        logger.warning(
+                            "Obstacle detected ahead at map cell (%d,%d), heading=%.1f°, range=%.2fm",
+                            target_column,
+                            target_row,
+                            heading,
+                            detection_range,
+                        )
+                        self._last_obstacle_log_state = True
                     return True
 
+        if self._last_obstacle_log_state:
+            logger.info("Forward obstacle path is clear")
+            self._last_obstacle_log_state = False
         return False
 
     def manual_navigation(self):

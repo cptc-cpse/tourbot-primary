@@ -1,10 +1,13 @@
 import time
+import logging
 from typing import Any
 
 import depthai as dai
 
 from configuration import get_config_value
 from services.oak.mqtt_data_node import MqttDataNode
+
+logger = logging.getLogger(__name__)
 
 CAMERA_FPS: int = get_config_value("oak_camera_fps")
 IMAGE_WIDTH: int = get_config_value("oak_image_width")
@@ -23,6 +26,13 @@ SLAM_PARAMS: dict[str, str] = {
 
 def stream_data() -> None:
     """Run OAK stereo SLAM and publish its outputs over MQTT."""
+    logger.info(
+        "Starting OAK pipeline: fps=%d image=%dx%d imu_hz=%d",
+        CAMERA_FPS,
+        IMAGE_WIDTH,
+        IMAGE_HEIGHT,
+        IMU_FREQUENCY,
+    )
     with dai.Pipeline() as pipeline:
         left = pipeline.create(dai.node.Camera).build(
             dai.CameraBoardSocket.CAM_B,
@@ -67,5 +77,7 @@ def stream_data() -> None:
         slam.occupancyGridMap.link(publisher.inputGrid)
 
         pipeline.start()
+        logger.info("OAK pipeline started")
         while pipeline.isRunning():
             time.sleep(1)
+        logger.warning("OAK pipeline stopped")

@@ -80,8 +80,20 @@ def stream_data() -> NoReturn:
     buffer = bytearray()
     scan_accumulator = ScanAccumulator()
     last_publish_time = 0.0
+    crc_failure_count = 0
+    publish_count = 0
 
-    with serial.Serial(PORT, BAUD, timeout=0.1) as lidar:
+    try:
+        lidar = serial.Serial(PORT, BAUD, timeout=0.1)
+    except serial.SerialException:
+        logger.exception(
+            "Unable to open LiDAR serial port %s at %d baud",
+            PORT,
+            BAUD,
+        )
+        raise
+
+    with lidar:
         logger.info("Reading from %s; press Ctrl+C to stop.", PORT)
         while True:
             buffer.extend(lidar.read(256))
@@ -100,6 +112,12 @@ def stream_data() -> NoReturn:
                 packet = bytes(buffer[:PACKET_SIZE])
                 if crc8(packet[:-1]) != packet[-1]:
                     # Shift by one byte and search again to regain alignment.
+                    crc_failure_count += 1
+                    if crc_failure_count == 1 or crc_failure_count % 100 == 0:
+                        logger.warning(
+                            "LiDAR CRC failures=%d; discarding packets and realigning",
+                            crc_failure_count,
+                        )
                     del buffer[0]
                     continue
 
@@ -113,3 +131,9 @@ def stream_data() -> NoReturn:
                     last_publish_time = current_time
                     message = Message(scan)
                     publisher.publish(LIDAR_TOPIC, message.to_json())
+                    publish_count += 1
+                    logger.debug(
+                        "Published LiDAR scan with %d points; publish_count=%d",
+                        len(scan),
+                        publish_count,
+                    )

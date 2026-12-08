@@ -1,1 +1,0 @@
-When logging creates a log file within a folder, the folder needs to already exist, and I couldn't find a good way to add an empty folter to git.

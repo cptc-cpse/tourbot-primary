@@ -154,7 +154,12 @@ class PLCMotorClient:
         try:
             message = f"{command}\n"
             self.socket.sendall(message.encode('utf-8'))
-            logger.debug(f"Sent command: {command}")
+            logger.debug(
+                "Sent PLC command %r to %s:%d",
+                command,
+                self.host,
+                self.port,
+            )
             return True
         except (socket.error, socket.timeout) as e:
             logger.error(f"Failed to send command '{command}': {e}")
@@ -179,10 +184,21 @@ class PLCMotorClient:
                 self.socket.settimeout(timeout)
             data = self.socket.recv(1024)
             response = data.decode('utf-8').strip()
-            logger.debug(f"Received: {response}")
+            logger.debug(
+                "Received PLC response %r from %s:%d",
+                response,
+                self.host,
+                self.port,
+            )
+            if not response:
+                logger.warning("PLC returned an empty status response")
             return response
         except socket.timeout:
-            logger.warning("Timeout waiting for PLC response")
+            logger.warning(
+                "Timeout waiting for PLC response from %s:%d",
+                self.host,
+                self.port,
+            )
             return None
         except (socket.error, UnicodeDecodeError) as e:
             logger.error(f"Error receiving response: {e}")
@@ -209,6 +225,12 @@ class PLCMotorClient:
         # Parse response (format: "ESTOP:0,FAULT:0")
         status = {'emergency_stop': False, 'drive_fault': False}
         try:
+            if not "ESTOP" in response or not "FAULT" in response:
+                logger.warning(
+                    "PLC status response %r omitted fields (ESTOP/FAULT)",
+                    response,
+                )
+                
             parts = response.split(',')
             for part in parts:
                 if 'ESTOP:1' in part:

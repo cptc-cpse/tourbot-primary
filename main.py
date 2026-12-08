@@ -1,4 +1,6 @@
 import logging
+import logging.handlers
+import os
 import time
 import threading
 
@@ -15,39 +17,82 @@ from services.plc.plc_motor_client import PLCMotorClient
 logger = logging.getLogger(__name__)
 
 
+def run_service_thread(name: str, target) -> threading.Thread:
+    """Run a named service thread and log lifecycle and unexpected exits."""
+    def run() -> None:
+        logger.info("Service thread starting: %s", name)
+        try:
+            target()
+        except Exception:
+            logger.exception("Service thread stopped unexpectedly: %s", name)
+            raise
+        else:
+            logger.info("Service thread stopped: %s", name)
+
+    thread = threading.Thread(target=run, name=name)
+    thread.start()
+    return thread
+
+
 def test_subscribe(message: Message) -> None:
     logger.info("Callback received: %s", message.payload)
 
 def main():
+    logger.info(
+        "Starting Tourbot services; MQTT=%s:%s, PLC=%s:%s, LiDAR=%s",
+        get_config_value("mqtt_broker"),
+        get_config_value("mqtt_port"),
+        "192.168.0.2",
+        5005,
+        get_config_value("lidar_port"),
+    )
     client = Client(qos=0, retain=False, process_id="main")
     hmi_interface = HMIInterface(client)
     hmi_interface.start()
+    logger.info("HMI interface subscription started")
 
     plc = PLCMotorClient(host="192.168.0.2", port=5005)
-    plc.connect()
+    if not plc.connect():
+        logger.warning("PLC is unavailable during startup; automatic reconnect is enabled")
 
     #client.subscribe(get_config_value("oak_topic"), test_subscribe)
-    oakThread = threading.Thread(target=oak.stream_data)
-    oakThread.start()
+    run_service_thread("oak-data", oak.stream_data)
 
     #client.subscribe(get_config_value("lidar_topic"), test_subscribe)
-    lidarThread = threading.Thread(target=lidar.stream_data)
-    lidarThread.start()
+    run_service_thread("lidar-data", lidar.stream_data)
 
     #client.subscribe(get_config_value("map_topic"), test_subscribe)
-    mapThread = threading.Thread(target=mapping.maintain_map)
-    mapThread.start()
+    run_service_thread("mapping", mapping.maintain_map)
 
     navigation_service = NavigationService(hmi_interface, plc, client)
-    navigationThread = threading.Thread(target=navigation_service.start)
-    navigationThread.start()
+    run_service_thread("navigation", navigation_service.start)
+    logger.info("Tourbot service startup complete")
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=get_config_value("logging_level"), 
-        filename=get_config_value("logging_filepath"),
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        datefmt="%m-%d-%Y %H:%M:%S"
+    log_level = get_config_value("logging_level")
+    log_path = get_config_value("logging_filepath")
+    log_directory = os.path.dirname(os.path.abspath(log_path))
+    os.makedirs(log_directory, exist_ok=True)
+
+    formatter = logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(process)d:%(threadName)s %(name)s: %(message)s",
+        datefmt="%m-%d-%Y %H:%M:%S",
     )
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+
+    file_handler = logging.handlers.RotatingFileHandler(
+        log_path,
+        maxBytes=5 * 1024 * 1024,
+        backupCount=5,
+        encoding="utf-8",
+    )
+    file_handler.setFormatter(formatter)
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(console_handler)
+
+    logger.info("Logging initialized at level %s; file=%s", log_level, log_path)
     main()
