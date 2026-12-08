@@ -8,7 +8,7 @@ from communication.mqtt_client import Client
 from configuration import get_config_value
 from communication.message import Message
 import services.oak.oak_data_collection as oak
-import services.lidar.lidar_data_collection as lidar
+from services.lidar.lidar_data_collection import LidarDataService
 from services.hmi.hmi_interface import HMIInterface
 import services.mapping.mapping as mapping
 from services.navigation.navigation import NavigationService
@@ -59,7 +59,8 @@ def main():
     run_service_thread("oak-data", oak.stream_data)
 
     #client.subscribe(get_config_value("lidar_topic"), test_subscribe)
-    run_service_thread("lidar-data", lidar.stream_data)
+    lidar_data_service = LidarDataService()
+    run_service_thread("lidar-data", lidar_data_service.run)
 
     #client.subscribe(get_config_value("map_topic"), test_subscribe)
     run_service_thread("mapping", mapping.maintain_map)

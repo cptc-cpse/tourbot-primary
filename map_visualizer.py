@@ -4,11 +4,9 @@ import threading
 import tkinter as tk
 from queue import Empty, Queue
 
-from serial.serialutil import SerialException
-
 from communication.mqtt_client import Client
 from communication.message import Message
-import services.lidar.lidar_data_collection as lidar
+from services.lidar.lidar_data_collection import LidarDataService
 import services.oak.oak_data_collection as oak
 import services.mapping.mapping as mapping
 
@@ -276,10 +274,8 @@ def main() -> None:
     visualizer = MapVisualizer(client)
 
     run_named_thread("oak-data", oak.stream_data)
-    try:
-        run_named_thread("lidar-data", lidar.stream_data)
-    except SerialException:
-        logger.exception("LiDAR not found")
+    lidar_data_service = LidarDataService()
+    run_named_thread("lidar-data", lidar_data_service.run)
     run_named_thread("mapping", mapping.maintain_map)
 
     logger.info("Starting map visualizer UI")
