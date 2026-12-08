@@ -23,9 +23,17 @@ class MqttDataNode(dai.node.ThreadedHostNode):
     def run(self) -> None:
         with Client(qos=0, retain=False, process_id="oak_data_collection") as client:
             last_publish_time = 0.0
+            missing_data_count = 0
+            publish_count = 0
             while self.mainLoop():
                 pose = self.inputPose.get()
                 if pose is None:
+                    missing_data_count += 1
+                    if missing_data_count == 1 or missing_data_count % 100 == 0:
+                        logger.warning(
+                            "OAK pose unavailable; missing readings=%d",
+                            missing_data_count,
+                        )
                     continue
                 if not isinstance(pose, dai.TransformData):
                     error = f"Expected TransformData, received {type(pose).__name__}"
@@ -40,6 +48,12 @@ class MqttDataNode(dai.node.ThreadedHostNode):
                 grid = self.inputGrid.tryGet()
                 if isinstance(grid, dai.MapData):
                     self._publish_pose_and_grid(client, pose, grid)
+                    publish_count += 1
+                    if publish_count == 1 or publish_count % 100 == 0:
+                        logger.debug(
+                            "Published OAK pose and map; publish_count=%d",
+                            publish_count,
+                        )
                 elif grid is not None:
                     error = f"Expected MapData, received {type(grid).__name__}"
                     logger.error(error)
@@ -49,6 +63,20 @@ class MqttDataNode(dai.node.ThreadedHostNode):
     def _publish_pose_and_grid(client: Client, pose: dai.TransformData, grid: dai.MapData) -> None:
         translation = pose.getTranslation()
         quaternion = pose.getQuaternion()
+
+        # If the OAK odometry returns default pose values, 
+        # it indicates that the odometry has lost tracking, hopefully temporarily. 
+        if (
+            translation.x == 0
+            and translation.y == 0
+            and translation.z == 0
+            and quaternion.qx == 0.5
+            and quaternion.qy == 0.5
+            and quaternion.qz == 0.5
+            and quaternion.qw == 0.5
+        ): 
+            logger.warning("OAK odometry returned default pose values; not publishing")
+            return
 
         frame = grid.map.getCvFrame()
         payload = {

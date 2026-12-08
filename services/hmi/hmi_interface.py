@@ -57,6 +57,7 @@ class HMIInterface:
     def process_command(command: object) -> str:
         """Return a simple acknowledgement; command execution is not handled here."""
         if not isinstance(command, str) or not command.strip():
+            logger.warning("Received empty or invalid HMI command: %r", command)
             return " Empty or invalid command"
         return command.strip()
 

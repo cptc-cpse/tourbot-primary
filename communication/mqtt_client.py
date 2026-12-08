@@ -18,6 +18,7 @@ class Client:
     """Maintain an MQTT connection for publishing and topic subscriptions."""
 
     def __init__(self, qos: int, retain: bool, process_id: str):
+        self.PROCESS_ID: str = process_id
         self.BROKER: str = get_config_value("mqtt_broker")
         self.PORT: int = get_config_value("mqtt_port")
         self.QOS: int = qos
@@ -64,6 +65,13 @@ class Client:
             error = f"Error publishing MQTT message: {mqtt.error_string(result.rc)}"
             logger.error(error)
             raise RuntimeError(error)
+        logger.debug(
+            "Queued MQTT publish on %r: qos=%d retain=%s bytes=%d",
+            topic,
+            self.QOS,
+            self.RETAIN,
+            len(payload.encode("utf-8")),
+        )
 
     def subscribe(self, topic: str, callback: Callable[[Message], None]) -> None:
         """Subscribe to a topic and pass each received message to ``callback``."""
@@ -72,6 +80,7 @@ class Client:
             self._callbacks[topic] = callback
 
         if not self._client.is_connected():
+            logger.info("Subscription queued until MQTT reconnect: topic=%r", topic)
             return
 
         result, _ = self._client.subscribe(topic, qos=self.QOS)
@@ -87,6 +96,7 @@ class Client:
             )
             logger.error(error)
             raise RuntimeError(error)
+        logger.info("Subscribed to MQTT topic %r at qos=%d", topic, self.QOS)
 
     def _on_connect(
         self,
@@ -99,6 +109,12 @@ class Client:
         if reason_code.is_failure:
             logger.error("MQTT connection failed: %s", reason_code)
             return
+        logger.info(
+            "MQTT connected to %s:%d; process=%r",
+            self.BROKER,
+            self.PORT,
+            self.PROCESS_ID,
+        )
 
         with self._callbacks_lock:
             topics = tuple(self._callbacks)
@@ -109,6 +125,12 @@ class Client:
                     "Error subscribing to MQTT topic %r: %s",
                     topic,
                     mqtt.error_string(result),
+                )
+            else:
+                logger.info(
+                    "Subscribed after MQTT reconnect: topic=%r qos=%d",
+                    topic,
+                    self.QOS,
                 )
 
     def _on_message(
@@ -125,11 +147,17 @@ class Client:
                 received = Message(payload)
         except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
             logger.error(
-                "Ignoring invalid MQTT message on topic %r: %s",
+                "Ignoring invalid MQTT message on topic %r: payload_bytes=%d error=%s",
                 message.topic,
+                len(message.payload),
                 error,
             )
             return
+        logger.debug(
+            "Received MQTT message on %r: payload_bytes=%d",
+            message.topic,
+            len(message.payload),
+        )
 
         with self._callbacks_lock:
             callbacks = tuple(self._callbacks.items())
@@ -150,10 +178,13 @@ class Client:
     ) -> None:
         if not self._closing:
             logger.warning("MQTT connection lost: %s; reconnecting automatically", reason_code)
+        else:
+            logger.info("MQTT disconnected cleanly during close")
 
     def close(self) -> None:
         """Disconnect and stop the MQTT network loop."""
         self._closing = True
+        logger.info("Closing MQTT connection to %s:%d", self.BROKER, self.PORT)
         self._client.disconnect()
         self._client.loop_stop()
 
