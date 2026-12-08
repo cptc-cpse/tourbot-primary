@@ -275,8 +275,11 @@ def main() -> None:
     visualizer = MapVisualizer(client)
 
     run_named_thread("oak-data", oak.stream_data)
-    lidar_data_service = LidarDataService()
-    run_named_thread("lidar-data", lidar_data_service.start)
+    try:
+        lidar_data_service = LidarDataService()
+        run_named_thread("lidar-data", lidar_data_service.start)
+    except SerialException:
+        logger.exception("LiDAR not found")
     mapping_state = MappingService()
     run_named_thread("mapping", mapping_state.start)
 

@@ -65,10 +65,10 @@ class LidarDataService:
         self._last_publish_time = 0.0
         self._crc_failure_count = 0
         self._publish_count = 0
-        self._publisher: Client | None = None
+        self.mqtt_client: Client | None = None
 
     def start(self) -> NoReturn:
-        self._publisher = Client(
+        self.mqtt_client = Client(
             qos=0,
             retain=False,
             process_id="lidar_data_collection",
@@ -140,7 +140,7 @@ class LidarDataService:
     def _publish_completed_scans(self, scans: list[list[LidarPoint]]) -> None:
         if not scans:
             return
-        if self._publisher is None:
+        if self.mqtt_client is None:
             raise RuntimeError("LiDAR service must be running before publishing scans")
 
         for scan in scans:
@@ -149,7 +149,7 @@ class LidarDataService:
                 continue
             self._last_publish_time = current_time
             message = Message(scan)
-            self._publisher.publish(self.topic, message.to_json())
+            self.mqtt_client.publish(self.topic, message.to_json())
             self._publish_count += 1
             logger.debug(
                 "Published LiDAR scan with %d points; publish_count=%d",

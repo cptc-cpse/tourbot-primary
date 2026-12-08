@@ -13,6 +13,8 @@ DEFAULT_CONFIG = {
         "LIDAR_PORT",
         "COM3" if os.name == "nt" else "/dev/ttyUSB0",
     ),
+    "plc_ip": "192.168.0.2",
+    "plc_port": 5005,
     "oak_camera_fps": 60,
     "oak_image_width": 640,
     "oak_image_height": 400,
@@ -29,6 +31,9 @@ DEFAULT_CONFIG = {
     "hmi_response_topic": "tourbot/dashboard/pcResponse",
     "logging_level": "INFO",
     "logging_filepath": "logs/tourbot.log",
+    "noncritical_threads": [
+        "lidar-data",
+    ],
     "testing_static_lidar": False
 }
 

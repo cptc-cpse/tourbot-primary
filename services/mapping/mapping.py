@@ -27,6 +27,7 @@ LIDAR_TOPIC: str = get_config_value("lidar_topic")
 OAK_TOPIC: str = get_config_value("oak_topic")
 MAP_TOPIC: str = get_config_value("map_topic")
 PUBLISH_INTERVAL: float = get_config_value("map_publish_interval_s")
+logger = logging.getLogger(__name__)
 
 # Constants for the Tourbot's approximate physical dimensions in meters
 TOURBOT_BASE_WIDTH_M = 0.5
