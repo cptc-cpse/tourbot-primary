@@ -81,11 +81,11 @@ class NavigationService:
         if latest_command == self.last_sent_command:
             pass
         elif latest_command in {
-                    "TAKE_CONTROL", 
-                    "RELEASE_CONTROL", 
-                    "START_AUTONOMOUS", 
-                    "END_AUTONOMOUS"
-                }:
+                "TAKE_CONTROL", 
+                "RELEASE_CONTROL", 
+                "START_AUTONOMOUS", 
+                "END_AUTONOMOUS"
+            }:
             self.update_navigation_state(latest_command)
         else:
             self.navigate()

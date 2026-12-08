@@ -64,6 +64,20 @@ class MqttDataNode(dai.node.ThreadedHostNode):
         translation = pose.getTranslation()
         quaternion = pose.getQuaternion()
 
+        # If the OAK odometry returns default pose values, 
+        # it indicates that the odometry has lost tracking, hopefully temporarily. 
+        if (
+            translation.x == 0
+            and translation.y == 0
+            and translation.z == 0
+            and quaternion.qx == 0.5
+            and quaternion.qy == 0.5
+            and quaternion.qz == 0.5
+            and quaternion.qw == 0.5
+        ): 
+            logger.warning("OAK odometry returned default pose values; not publishing")
+            return
+
         frame = grid.map.getCvFrame()
         payload = {
             "position": {

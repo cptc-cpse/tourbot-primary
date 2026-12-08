@@ -13,7 +13,6 @@ from services.mapping.pose_sample import PoseSample
 POSE_HISTORY_LIMIT = 1000
 PENDING_LIDAR_LIMIT = 32
 MATCHED_LIDAR_LIMIT = 100
-OAK_STALL_READINGS = 3
 
 # Constants for the Tourbot's approximate physical dimensions in meters
 TOURBOT_BASE_WIDTH_M = 0.5
@@ -51,8 +50,6 @@ class MappingState:
         self._position_history: deque[PoseSample] = deque(maxlen=POSE_HISTORY_LIMIT)
         self._pending_lidar_scans: deque[Message] = deque()
         self._matched_lidar_scans: deque[MatchedLidarScan] = deque()
-        self._consecutive_oak_stall_readings = 0
-        self._oak_stall_reported = False
         self._lock = RLock()
 
     def receive_lidar(self, message: Message) -> None:
@@ -80,45 +77,6 @@ class MappingState:
         except (KeyError, TypeError):
             logger.warning("Received OAK message without required mapping data")
             return
-
-        if (
-            position["x"] == 0
-            and position["y"] == 0
-            and position["z"] == 0
-            and orientation["x"] == 0.5
-            and orientation["y"] == 0.5
-            and orientation["z"] == 0.5
-            and orientation["w"] == 0.5
-        ):
-            with self._lock:
-                self._consecutive_oak_stall_readings += 1
-                stall_readings = self._consecutive_oak_stall_readings
-                should_raise = (
-                    stall_readings >= OAK_STALL_READINGS
-                    and not self._oak_stall_reported
-                )
-                if should_raise:
-                    self._oak_stall_reported = True
-
-            if should_raise:
-                error = (
-                    "OAK odometry returned default pose values for "
-                    f"{stall_readings} consecutive readings"
-                )
-                logger.error(error)
-                raise RuntimeError(error)
-
-            if not self._oak_stall_reported:
-                logger.warning(
-                    "Default OAK pose detected (%d/%d consecutive readings)",
-                    stall_readings,
-                    OAK_STALL_READINGS,
-                )
-            return
-
-        with self._lock:
-            self._consecutive_oak_stall_readings = 0
-            self._oak_stall_reported = False
 
         grid_x = position["x"] / self.map_resolution_m
         grid_y = position["y"] / self.map_resolution_m
