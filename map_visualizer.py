@@ -275,7 +275,7 @@ def main() -> None:
 
     run_named_thread("oak-data", oak.stream_data)
     lidar_data_service = LidarDataService()
-    run_named_thread("lidar-data", lidar_data_service.run)
+    run_named_thread("lidar-data", lidar_data_service.start)
     run_named_thread("mapping", mapping.maintain_map)
 
     logger.info("Starting map visualizer UI")

@@ -11,11 +11,7 @@ from services.lidar.lidar_point import LidarPoint
 
 logger = logging.getLogger(__name__)
 
-PORT: str = get_config_value("lidar_port")
-BAUD: int = 230400
 PACKET_SIZE: int = 47  # 2-byte header + 45 bytes from the tutorial
-PUBLISH_INTERVAL: float = get_config_value("lidar_publish_interval_s")
-LIDAR_TOPIC: str = get_config_value("lidar_topic")
 
 def crc8(data: bytes) -> int:
     # Polynomial and initialization match the tutorial's CRC table.
@@ -53,10 +49,10 @@ class LidarDataService:
 
     def __init__(
         self,
-        port: str = PORT,
-        baud: int = BAUD,
-        publish_interval: float = PUBLISH_INTERVAL,
-        topic: str = LIDAR_TOPIC,
+        port: str = get_config_value("lidar_port"),
+        baud: int = 230400,
+        publish_interval: float = get_config_value("lidar_publish_interval_s"),
+        topic: str = get_config_value("lidar_topic"),
     ) -> None:
         self.port = port
         self.baud = baud
@@ -71,7 +67,7 @@ class LidarDataService:
         self._publish_count = 0
         self._publisher: Client | None = None
 
-    def run(self) -> NoReturn:
+    def start(self) -> NoReturn:
         self._publisher = Client(
             qos=0,
             retain=False,

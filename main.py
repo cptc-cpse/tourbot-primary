@@ -60,7 +60,7 @@ def main():
 
     #client.subscribe(get_config_value("lidar_topic"), test_subscribe)
     lidar_data_service = LidarDataService()
-    run_service_thread("lidar-data", lidar_data_service.run)
+    run_service_thread("lidar-data", lidar_data_service.start)
 
     #client.subscribe(get_config_value("map_topic"), test_subscribe)
     run_service_thread("mapping", mapping.maintain_map)
