@@ -1,4 +1,4 @@
-from asyncio.log import logger
+import logging
 from threading import Event, Lock
 import math
 import time
@@ -15,6 +15,7 @@ decisions on how the Tourbot should navigate in its space,
 and it will then send specified movement commands to the plc interface.
 
 '''
+logger = logging.getLogger(__name__)
 
 class NavigationService:
     def __init__(

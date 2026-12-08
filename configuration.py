@@ -27,6 +27,8 @@ DEFAULT_CONFIG = {
     "map_topic": "tourbot/v1/maps/snapshot",
     "hmi_command_topic": "tourbot/dashboard/manualControl",
     "hmi_response_topic": "tourbot/dashboard/pcResponse",
+    "logging_level": "INFO",
+    "logging_filepath": "logs/tourbot.log",
     "testing_static_lidar": False
 }
 

@@ -91,8 +91,6 @@ class PLCMotorClient:
         self.connected = False
         self.last_connect_attempt = 0
         
-        self.logger = logging.getLogger('PLCMotorClient')
-        
         # Motor state tracking
         self.current_speed = 0
         self.emergency_stop_active = False
@@ -116,10 +114,10 @@ class PLCMotorClient:
             self.socket.settimeout(self.timeout)
             self.socket.connect((self.host, self.port))
             self.connected = True
-            self.logger.info(f"Connected to PLC at {self.host}:{self.port}")
+            logger.info(f"Connected to PLC at {self.host}:{self.port}")
             return True
         except (socket.error, socket.timeout) as e:
-            self.logger.error(f"Failed to connect to PLC: {e}")
+            logger.error(f"Failed to connect to PLC: {e}")
             self.connected = False
             if self.socket:
                 self.socket.close()
@@ -132,11 +130,11 @@ class PLCMotorClient:
             try:
                 self.socket.close()
             except Exception as e:
-                self.logger.error(f"Error closing socket: {e}")
+                logger.error(f"Error closing socket: {e}")
             finally:
                 self.socket = None
                 self.connected = False
-                self.logger.info("Disconnected from PLC")
+                logger.info("Disconnected from PLC")
     
     def send_command(self, command: str) -> bool:
         """
@@ -150,15 +148,16 @@ class PLCMotorClient:
         """
         if not self.connected:
             if not self.connect():
+                logger.error(f"Failed to send command '{command}': Not connected to PLC")
                 return False
         
         try:
             message = f"{command}\n"
             self.socket.sendall(message.encode('utf-8'))
-            self.logger.debug(f"Sent command: {command}")
+            logger.debug(f"Sent command: {command}")
             return True
         except (socket.error, socket.timeout) as e:
-            self.logger.error(f"Failed to send command '{command}': {e}")
+            logger.error(f"Failed to send command '{command}': {e}")
             self.connected = False
             return False
     
@@ -180,13 +179,13 @@ class PLCMotorClient:
                 self.socket.settimeout(timeout)
             data = self.socket.recv(1024)
             response = data.decode('utf-8').strip()
-            self.logger.debug(f"Received: {response}")
+            logger.debug(f"Received: {response}")
             return response
         except socket.timeout:
-            self.logger.warning("Timeout waiting for PLC response")
+            logger.warning("Timeout waiting for PLC response")
             return None
         except (socket.error, UnicodeDecodeError) as e:
-            self.logger.error(f"Error receiving response: {e}")
+            logger.error(f"Error receiving response: {e}")
             self.connected = False
             return None
         finally:
@@ -220,7 +219,7 @@ class PLCMotorClient:
             self.emergency_stop_active = status['emergency_stop']
             self.drive_fault = status['drive_fault']
         except Exception as e:
-            self.logger.error(f"Failed to parse status response: {e}")
+            logger.error(f"Failed to parse status response: {e}")
         
         return status
     
