@@ -6,13 +6,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-def _json_default(value: object) -> Any:
-    to_dict = getattr(value, "to_dict", None)
-    if callable(to_dict):
-        return to_dict()
-    error = f"Object of type {type(value).__name__} is not JSON serializable"
-    logger.error(error)
-    raise TypeError(error)
+
 
 
 class Message:
@@ -26,8 +20,7 @@ class Message:
             {
                 "payload": self.payload,
                 "timestamp": self.timestamp,
-            },
-            default=_json_default,
+            }
         )
 
     @classmethod

@@ -1,5 +1,6 @@
 import logging
 import time
+from dataclasses import asdict
 from typing import NoReturn
 
 import serial
@@ -27,6 +28,7 @@ def crc8(data: bytes) -> int:
 
 
 def decode_packet(packet: bytes, timestamp: float | None = None) -> list[LidarPoint]:
+    point_timestamp = time.time() if timestamp is None else timestamp
     start_angle = int.from_bytes(packet[4:6], "little")
     end_angle = int.from_bytes(packet[42:44], "little")
     step = ((end_angle - start_angle) % 36000) // 11
@@ -38,7 +40,7 @@ def decode_packet(packet: bytes, timestamp: float | None = None) -> list[LidarPo
         intensity = packet[offset + 2]
         angle_degrees = ((start_angle + step * i) % 36000) / 100
         points.append(
-            LidarPoint(angle_degrees, distance_mm, intensity, timestamp)
+            LidarPoint(angle_degrees, distance_mm, intensity, point_timestamp)
         )
 
     return points
@@ -148,7 +150,7 @@ class LidarDataService:
             if current_time - self._last_publish_time < self.publish_interval:
                 continue
             self._last_publish_time = current_time
-            message = Message(scan)
+            message = Message([asdict(point) for point in scan])
             self.mqtt_client.publish(self.topic, message.to_json())
             self._publish_count += 1
             logger.debug(

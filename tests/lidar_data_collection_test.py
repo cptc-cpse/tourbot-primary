@@ -8,6 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from communication.message import Message
 from services.lidar import lidar_data_collection as lidar_module
 from services.lidar.lidar_data_collection import LidarDataService
 from services.lidar.lidar_point import LidarPoint
@@ -49,6 +50,15 @@ def test_process_bytes_buffers_partial_packet_and_decodes_points(monkeypatch):
     publish_scans.assert_called_once_with([])
 
 
+def test_decode_packet_supplies_timestamp_when_omitted(monkeypatch):
+    monkeypatch.setattr(lidar_module.time, "time", lambda: 123.5)
+
+    points = lidar_module.decode_packet(make_packet())
+
+    assert len(points) == 12
+    assert all(point.timestamp == 123.5 for point in points)
+
+
 def test_process_bytes_skips_bad_crc_and_recovers_packet_alignment():
     service = LidarDataService()
     service._publish_completed_scans = MagicMock()
@@ -76,7 +86,27 @@ def test_scan_accumulation_emits_points_at_rotation_boundary():
     assert [[point.angle_deg for point in scan] for scan in completed_scans] == [
         [0, 5, 10, 355]
     ]
-    
+
+
+def test_publish_completed_scans_serializes_lidar_points(monkeypatch):
+    service = LidarDataService(topic="test/lidar")
+    service.mqtt_client = MagicMock()
+    monkeypatch.setattr(lidar_module.time, "monotonic", lambda: 1.0)
+    point = LidarPoint(1.5, 250, 12, 123.5)
+
+    service._publish_completed_scans([[point]])
+
+    service.mqtt_client.publish.assert_called_once()
+    topic, payload = service.mqtt_client.publish.call_args.args
+    assert topic == "test/lidar"
+    assert Message.from_json(payload).payload == [
+        {
+            "angle_deg": 1.5,
+            "distance_mm": 250,
+            "intensity": 12,
+            "timestamp": 123.5,
+        }
+    ]
 
 def test_start_logs_and_reraises_serial_open_error(monkeypatch, caplog):
     monkeypatch.setattr(lidar_module, "Client", MagicMock())

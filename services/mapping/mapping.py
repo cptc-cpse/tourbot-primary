@@ -8,6 +8,7 @@ from typing import Any, NoReturn
 from communication.mqtt_client import Client
 from communication.message import Message
 from configuration import get_config_value
+from services.lidar.lidar_point import LidarPoint
 from services.mapping.matched_lidar_scan import MatchedLidarScan
 from services.mapping.mapping_utils import (
     bresenham_cells,
@@ -20,9 +21,6 @@ from services.mapping.mapping_utils import (
 )
 from services.mapping.pose_sample import PoseSample
 
-POSE_HISTORY_LIMIT = 1000
-PENDING_LIDAR_LIMIT = 32
-MATCHED_LIDAR_LIMIT = 100
 LIDAR_TOPIC: str = get_config_value("lidar_topic")
 OAK_TOPIC: str = get_config_value("oak_topic")
 MAP_TOPIC: str = get_config_value("map_topic")
@@ -38,23 +36,17 @@ logger = logging.getLogger(__name__)
 
 
 class MappingService:
-    """Own and update the occupancy map, robot pose history, and matched scans."""
+    """Own the occupancy map and match incoming LiDAR scans to pose history."""
 
     def __init__(
         self,
-        map_resolution_m: float | None = None,
-        testing_static_lidar: bool | None = None,
+        map_resolution_m: float = get_config_value("map_resolution_m"),
+        testing_static_lidar: bool = get_config_value("testing_static_lidar"),
+        pose_history_limit = get_config_value("map_position_history_length"),
+        pending_lidar_limit = get_config_value("map_pending_lidar_limit"),
     ) -> None:
-        self.map_resolution_m = (
-            get_config_value("map_resolution_m")
-            if map_resolution_m is None
-            else map_resolution_m
-        )
-        self.testing_static_lidar = (
-            get_config_value("testing_static_lidar")
-            if testing_static_lidar is None
-            else testing_static_lidar
-        )
+        self.map_resolution_m = map_resolution_m
+        self.testing_static_lidar = testing_static_lidar
         self._base_width_cells = round(TOURBOT_BASE_WIDTH_M / self.map_resolution_m)
         self._base_length_cells = round(TOURBOT_BASE_LENGTH_M / self.map_resolution_m)
         self._map_cells: dict[tuple[int, int], int] = {}
@@ -62,9 +54,8 @@ class MappingService:
         self._map_bounds: tuple[int, int, int, int] | None = None
         self._current_pose: PoseSample | None = None
         self._static_lidar_pose: PoseSample | None = None
-        self._position_history: deque[PoseSample] = deque(maxlen=POSE_HISTORY_LIMIT)
-        self._pending_lidar_scans: deque[Message] = deque()
-        self._matched_lidar_scans: deque[MatchedLidarScan] = deque()
+        self._position_history: deque[PoseSample] = deque(maxlen=pose_history_limit)
+        self._pending_lidar_scans: deque[tuple[float, list[LidarPoint]]] = deque(maxlen=pending_lidar_limit)
         self._lock = RLock()
 
     def start(self) -> NoReturn:
@@ -86,16 +77,32 @@ class MappingService:
             time.sleep(PUBLISH_INTERVAL)
 
     def receive_lidar(self, message: Message) -> None:
-        with self._lock:
-            if len(self._pending_lidar_scans) >= PENDING_LIDAR_LIMIT:
-                logger.error(
-                    "Dropping LiDAR scan at %.6f: waiting for pose history exceeded %d scans",
-                    message.timestamp,
-                    PENDING_LIDAR_LIMIT,
-                )
-                return
+        if not isinstance(message.payload, list):
+            logger.warning(
+                "Ignoring LiDAR scan at %.6f: expected a list of points",
+                message.timestamp,
+            )
+            return
 
-            self._pending_lidar_scans.append(message)
+        points: list[LidarPoint] = []
+        invalid_points = 0
+        for point in message.payload:
+            if isinstance(point, LidarPoint):
+                points.append(point)
+                continue
+            else:
+                invalid_points += 1
+                continue
+
+        if invalid_points:
+            logger.warning(
+                "Ignoring %d malformed points in LiDAR scan at %.6f",
+                invalid_points,
+                message.timestamp,
+            )
+
+        with self._lock:
+            self._pending_lidar_scans.append((message.timestamp, points))
             self._match_pending_lidar_scans()
 
     def receive_oak(self, message: Message) -> None:
@@ -187,12 +194,6 @@ class MappingService:
             samples = tuple(self._position_history)
             timestamps = [sample.timestamp for sample in samples]
             return interpolate_from_samples(timestamp, samples, timestamps)
-
-    def take_matched_lidar_scan(self) -> MatchedLidarScan | None:
-        with self._lock:
-            if not self._matched_lidar_scans:
-                return None
-            return self._matched_lidar_scans.popleft()
 
     def get_map_snapshot(self) -> dict[str, Any] | None:
         with self._lock:
@@ -292,73 +293,55 @@ class MappingService:
 
     def _match_pending_lidar_scans(self) -> None:
         while self._pending_lidar_scans and self._position_history:
-            scan = self._pending_lidar_scans[0]
+            scan_timestamp, scan_points = self._pending_lidar_scans[0]
             if self.testing_static_lidar and self._static_lidar_pose is not None:
                 position = PoseSample(
-                    timestamp=scan.timestamp,
+                    timestamp=scan_timestamp,
                     x=self._static_lidar_pose.x,
                     y=self._static_lidar_pose.y,
                     heading_degrees=self._static_lidar_pose.heading_degrees,
                 )
             else:
-                if scan.timestamp < self._position_history[0].timestamp:
+                if scan_timestamp < self._position_history[0].timestamp:
                     self._pending_lidar_scans.popleft()
                     logger.warning(
                         "Dropping LiDAR scan at %.6f: it predates retained pose history",
-                        scan.timestamp,
+                        scan_timestamp,
                     )
                     continue
 
-                position = self.interpolate_position_at(scan.timestamp)
+                position = self.interpolate_position_at(scan_timestamp)
                 if position is None:
-                    if scan.timestamp > self._position_history[-1].timestamp:
+                    if scan_timestamp > self._position_history[-1].timestamp:
                         return
                     self._pending_lidar_scans.popleft()
                     logger.warning(
                         "Dropping LiDAR scan at %.6f: no bracketing poses are available",
-                        scan.timestamp,
+                        scan_timestamp,
                     )
                     continue
 
                 if self.testing_static_lidar:
                     self._static_lidar_pose = position
 
-            if len(self._matched_lidar_scans) >= MATCHED_LIDAR_LIMIT:
-                logger.error(
-                    "Matched LiDAR queue is full; dropping scan at %.6f",
-                    self._matched_lidar_scans[0].timestamp,
-                )
-                self._matched_lidar_scans.popleft()
-            self._matched_lidar_scans.append(
-                MatchedLidarScan(
-                    timestamp=scan.timestamp,
-                    points=scan.payload,
-                    position=position,
-                )
+            matched_scan = MatchedLidarScan(
+                timestamp=scan_timestamp,
+                points=scan_points,
+                position=position,
             )
-            self._integrate_lidar_scan(self._matched_lidar_scans[-1])
+            self._integrate_lidar_scan(matched_scan)
             self._pending_lidar_scans.popleft()
 
     def _integrate_lidar_scan(self, scan: MatchedLidarScan) -> None:
-        if not isinstance(scan.points, list):
-            logger.warning(
-                "Ignoring LiDAR scan at %.6f: expected a list of points",
-                scan.timestamp,
-            )
-            return
-
         invalid_points = 0
         unmatched_points = 0
         pose_samples = tuple(self._position_history)
         pose_timestamps = [sample.timestamp for sample in pose_samples]
         interpolated_poses: dict[float, PoseSample | None] = {}
         for point in scan.points:
-            if not isinstance(point, dict):
-                invalid_points += 1
-                continue
-            angle_degrees = point.get("angle_deg")
-            distance_mm = point.get("distance_mm")
-            point_timestamp = point.get("timestamp", scan.timestamp)
+            angle_degrees = point.angle_deg
+            distance_mm = point.distance_mm
+            point_timestamp = point.timestamp
             if (
                 isinstance(angle_degrees, bool)
                 or not isinstance(angle_degrees, (int, float))
@@ -375,7 +358,7 @@ class MappingService:
                 continue
 
             point_pose = scan.position
-            if not self.testing_static_lidar and "timestamp" in point:
+            if not self.testing_static_lidar:
                 if point_timestamp not in interpolated_poses:
                     interpolated_poses[point_timestamp] = interpolate_from_samples(
                         point_timestamp,
