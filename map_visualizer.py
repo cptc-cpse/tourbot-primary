@@ -6,9 +6,10 @@ from queue import Empty, Queue
 
 from communication.mqtt_client import Client
 from communication.message import Message
+from configuration import get_config_value
 from services.lidar.lidar_data_collection import LidarDataService
 import services.oak.oak_data_collection as oak
-import services.mapping.mapping as mapping
+from services.mapping.mapping import MappingService
 
 CELL_SIZE = 12
 BACKGROUND_COLOR = "#111827"
@@ -125,7 +126,7 @@ class MapVisualizer:
         frame.grid_columnconfigure(0, weight=1)
 
         self.root.protocol("WM_DELETE_WINDOW", self._close)
-        client.subscribe(mapping.MAP_TOPIC, self._on_map_message)
+        client.subscribe(get_config_value("map_topic"), self._on_map_message)
         self.root.after(50, self._drain_grid_queue)
 
     def run(self) -> None:
@@ -276,7 +277,8 @@ def main() -> None:
     run_named_thread("oak-data", oak.stream_data)
     lidar_data_service = LidarDataService()
     run_named_thread("lidar-data", lidar_data_service.start)
-    run_named_thread("mapping", mapping.maintain_map)
+    mapping_state = MappingService()
+    run_named_thread("mapping", mapping_state.start)
 
     logger.info("Starting map visualizer UI")
     visualizer.run()

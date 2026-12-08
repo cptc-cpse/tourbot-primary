@@ -10,7 +10,7 @@ from communication.message import Message
 import services.oak.oak_data_collection as oak
 from services.lidar.lidar_data_collection import LidarDataService
 from services.hmi.hmi_interface import HMIInterface
-import services.mapping.mapping as mapping
+from services.mapping.mapping import MappingService
 from services.navigation.navigation import NavigationService
 from services.plc.plc_motor_client import PLCMotorClient
 
@@ -63,7 +63,8 @@ def main():
     run_service_thread("lidar-data", lidar_data_service.start)
 
     #client.subscribe(get_config_value("map_topic"), test_subscribe)
-    run_service_thread("mapping", mapping.maintain_map)
+    mapping_state = MappingService()
+    run_service_thread("mapping", mapping_state.start)
 
     navigation_service = NavigationService(hmi_interface, plc, client)
     run_service_thread("navigation", navigation_service.start)
