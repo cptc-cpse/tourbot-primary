@@ -150,15 +150,12 @@ class MapVisualizer:
                 break
 
         if grid is not None:
-            self._draw_grid(grid)
+            self._render_grid(grid)
         if not self._closed:
             self.root.after(50, self._drain_grid_queue)
 
-    def _draw_grid(self, grid: list[list[int]]) -> None:
-        self._latest_grid = grid
-        self._render_grid(grid)
-
     def _render_grid(self, grid: list[list[int]]) -> None:
+        self._latest_grid = grid
         self.canvas.delete("all")
         height = len(grid)
         width = len(grid[0])

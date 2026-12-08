@@ -48,8 +48,6 @@ class NavigationService:
         # Start navigation service
         logger.info("Navigation service started. Current state: %s", self.navigation_state)
 
-        self.detect_obstacle()
-        
         # Our tracer bullet calls for the Tourbot to move forward until an object
         # is detected, hence this flag.
         while self.obstacle_detected == False:
@@ -79,35 +77,35 @@ class NavigationService:
     def process_hmi_input(self):
         latest_command = self.hmi.latest_command
         if latest_command == self.last_sent_command:
-            pass
-        elif latest_command in {
-                "TAKE_CONTROL", 
-                "RELEASE_CONTROL", 
-                "START_AUTONOMOUS", 
-                "END_AUTONOMOUS"
-            }:
+            return
+        if latest_command in {
+            "TAKE_CONTROL",
+            "RELEASE_CONTROL",
+            "START_AUTONOMOUS",
+            "END_AUTONOMOUS",
+        }:
             self.update_navigation_state(latest_command)
         else:
             self.navigate()
 
     # Check the latest hmi command and update the navigation state accordingly
-    def update_navigation_state(self, message):  
+    def update_navigation_state(self, command: str) -> None:
 
         # Enter manual mode
-        if self.hmi.latest_command == "TAKE_CONTROL" and self.navigation_state != "manual":   
+        if command == "TAKE_CONTROL" and self.navigation_state != "manual":
             # Send command and check that it was received
-            if not self.plc.send_command(self.hmi.latest_command):
-                logger.error("Failed to send %s command to PLC", self.hmi.latest_command)
+            if not self.plc.send_command(command):
+                logger.error("Failed to send %s command to PLC", command)
             else:
                 self.navigation_state = "manual"
                 logger.info("Navigation state updated to: %s", self.navigation_state)
 
         # Exit manual mode
-        elif self.hmi.latest_command == "RELEASE_CONTROL" and self.navigation_state != "idle":        
+        elif command == "RELEASE_CONTROL" and self.navigation_state != "idle":
             self.stop()
 
         # Enter autonomous mode
-        elif self.hmi.latest_command == "START_AUTONOMOUS":
+        elif command == "START_AUTONOMOUS":
             if self.navigation_state != "idle":
                 self.hmi.publish_response("Tourbot needs to be idle to enter autonomous mode")
             else:
@@ -115,11 +113,8 @@ class NavigationService:
                 logger.info("Navigation state updated to: %s", self.navigation_state)
 
         # Exit autonomous mode
-        elif self.hmi.latest_command == "END_AUTONOMOUS" and self.navigation_state == "autonomous":
-            if self.navigation_state != "autonomous":
-                self.hmi.publish_response("Tourbot needs to be in autonomous mode to exit it")
-            else:    
-                self.stop()
+        elif command == "END_AUTONOMOUS" and self.navigation_state == "autonomous":
+            self.stop()
     
     def _on_map_message(self, message: Message) -> None:
         payload = message.payload

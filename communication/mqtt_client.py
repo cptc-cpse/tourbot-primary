@@ -145,7 +145,7 @@ class Client:
                 received = Message.from_json(payload)
             except json.JSONDecodeError:
                 received = Message(payload)
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        except (UnicodeDecodeError, ValueError) as error:
             logger.error(
                 "Ignoring invalid MQTT message on topic %r: payload_bytes=%d error=%s",
                 message.topic,

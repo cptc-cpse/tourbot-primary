@@ -32,9 +32,6 @@ TOURBOT_BASE_WIDTH_M = 0.5
 TOURBOT_BASE_LENGTH_M = 0.6
 TOURBOT_BODY_LENGTH_M = 0.3 # Should be the distance between OAK cameras
 
-logger = logging.getLogger(__name__)
-
-
 class MappingService:
     """Own the occupancy map and match incoming LiDAR scans to pose history."""
 
@@ -89,10 +86,8 @@ class MappingService:
         for point in message.payload:
             if isinstance(point, LidarPoint):
                 points.append(point)
-                continue
             else:
                 invalid_points += 1
-                continue
 
         if invalid_points:
             logger.warning(

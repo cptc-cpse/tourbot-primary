@@ -1,9 +1,6 @@
 import logging
 import logging.handlers
 import os
-import logging.handlers
-import os
-import time
 import threading
 from collections.abc import Callable
 from queue import Queue
@@ -12,7 +9,6 @@ from typing import NoReturn
 
 from communication.mqtt_client import Client
 from configuration import get_config_value
-from communication.message import Message
 import services.oak.oak_data_collection as oak
 from services.lidar.lidar_data_collection import LidarDataService
 from services.hmi.hmi_interface import HMIInterface
@@ -80,9 +76,6 @@ def wait_for_service_failure(
     raise error.with_traceback(traceback)
 
 
-def test_subscribe(message: Message) -> None:
-    logger.info("Callback received: %s", message.payload)
-
 def main():
     logger.info(
         "Starting Tourbot services; MQTT=%s:%s, PLC=%s:%s, LiDAR=%s",
@@ -102,14 +95,11 @@ def main():
         logger.warning("PLC is unavailable during startup; automatic reconnect is enabled")
     service_failures: Queue[ServiceFailure] = Queue()
 
-    #client.subscribe(get_config_value("oak_topic"), test_subscribe)
     run_service_thread("oak-data", oak.stream_data, service_failures)
 
-    #client.subscribe(get_config_value("lidar_topic"), test_subscribe)
     lidar_data_service = LidarDataService()
     run_service_thread("lidar-data", lidar_data_service.start, service_failures)
 
-    #client.subscribe(get_config_value("map_topic"), test_subscribe)
     mapping_state = MappingService()
     run_service_thread("mapping", mapping_state.start, service_failures)
 
