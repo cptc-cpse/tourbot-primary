@@ -23,6 +23,8 @@ DEFAULT_CONFIG = {
     "oak_publish_interval_s": .1,
     "map_publish_interval_s": .1,
     "map_resolution_m": 0.05,
+    "map_position_history_length": 100,
+    "map_pending_lidar_limit": 32,
     "obstacle_detection_range_m": ".5",
     "lidar_topic": "tourbot/v1/sensors/lidar/scan",
     "oak_topic": "tourbot/v1/sensors/oak/scan",
