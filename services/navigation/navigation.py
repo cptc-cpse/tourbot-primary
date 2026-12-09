@@ -47,17 +47,10 @@ class NavigationService:
     def start(self):
         # Start navigation service
         logger.info("Navigation service started. Current state: %s", self.navigation_state)
-        
-        # Our tracer bullet calls for the Tourbot to move forward until an object
-        # is detected, hence this flag.
+
         while True:
-            if self.detect_obstacle():
-                self.obstacle_detected = True
-                break
             self.process_hmi_input()
             time.sleep(0.05)
-
-        self.stop()
 
     def stop(self):
         # Send command and check that it was received
@@ -222,10 +215,13 @@ class NavigationService:
         return False
 
     def manual_navigation(self):
-
-        if (self.obstacle_detected == False and 
-            self.hmi.latest_command != self.last_sent_command
-        ):
+        # Detected obstacles take priority over HMI commands. If an obstacle is detected, the Tourbot will stop and wait for the obstacle to clear before continuing to process HMI commands.
+        if self.detect_obstacle():
+            self.stop()
+            return
+        
+        if (self.hmi.latest_command != self.last_sent_command):
+            
             # Send command and check that it was received
             if self.plc.send_command(self.hmi.latest_command) == True:
                 self.last_sent_command = self.hmi.latest_command
