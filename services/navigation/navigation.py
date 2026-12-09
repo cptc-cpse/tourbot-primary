@@ -47,14 +47,17 @@ class NavigationService:
     def start(self):
         # Start navigation service
         logger.info("Navigation service started. Current state: %s", self.navigation_state)
-
+        
         # Our tracer bullet calls for the Tourbot to move forward until an object
         # is detected, hence this flag.
-        while self.obstacle_detected == False:
+        while True:
             if self.detect_obstacle():
+                self.obstacle_detected = True
                 break
             self.process_hmi_input()
             time.sleep(0.05)
+
+        self.stop()
 
     def stop(self):
         # Send command and check that it was received
