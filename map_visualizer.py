@@ -4,13 +4,12 @@ import threading
 import tkinter as tk
 from queue import Empty, Queue
 
-from serial.serialutil import SerialException
-
 from communication.mqtt_client import Client
 from communication.message import Message
-import services.lidar.lidar_data_collection as lidar
+from configuration import get_config_value
+from services.lidar.lidar_data_collection import LidarDataService
 import services.oak.oak_data_collection as oak
-import services.mapping.mapping as mapping
+from services.mapping.mapping import MappingService
 
 CELL_SIZE = 12
 BACKGROUND_COLOR = "#111827"
@@ -127,7 +126,7 @@ class MapVisualizer:
         frame.grid_columnconfigure(0, weight=1)
 
         self.root.protocol("WM_DELETE_WINDOW", self._close)
-        client.subscribe(mapping.MAP_TOPIC, self._on_map_message)
+        client.subscribe(get_config_value("map_topic"), self._on_map_message)
         self.root.after(50, self._drain_grid_queue)
 
     def run(self) -> None:
@@ -151,15 +150,12 @@ class MapVisualizer:
                 break
 
         if grid is not None:
-            self._draw_grid(grid)
+            self._render_grid(grid)
         if not self._closed:
             self.root.after(50, self._drain_grid_queue)
 
-    def _draw_grid(self, grid: list[list[int]]) -> None:
-        self._latest_grid = grid
-        self._render_grid(grid)
-
     def _render_grid(self, grid: list[list[int]]) -> None:
+        self._latest_grid = grid
         self.canvas.delete("all")
         height = len(grid)
         width = len(grid[0])
@@ -277,10 +273,12 @@ def main() -> None:
 
     run_named_thread("oak-data", oak.stream_data)
     try:
-        run_named_thread("lidar-data", lidar.stream_data)
+        lidar_data_service = LidarDataService()
+        run_named_thread("lidar-data", lidar_data_service.start)
     except SerialException:
         logger.exception("LiDAR not found")
-    run_named_thread("mapping", mapping.maintain_map)
+    mapping_state = MappingService()
+    run_named_thread("mapping", mapping_state.start)
 
     logger.info("Starting map visualizer UI")
     visualizer.run()
