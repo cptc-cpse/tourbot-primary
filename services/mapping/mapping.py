@@ -86,7 +86,29 @@ class MappingService:
         for point in message.payload:
             if isinstance(point, LidarPoint):
                 points.append(point)
+            elif isinstance(point, dict):
+                try:
+                    points.append(
+                        LidarPoint(
+                            angle_deg=point["angle_deg"],
+                            distance_mm=point["distance_mm"],
+                            intensity=point["intensity"],
+                            timestamp=point.get("timestamp", message.timestamp),
+                        )
+                    )
+                except (KeyError, TypeError):
+                    logger.debug(
+                        "Ignoring malformed LiDAR point in scan at %.6f: %s",
+                        message.timestamp,
+                        point,
+                    )
+                    invalid_points += 1
             else:
+                logger.debug(
+                    "Ignoring LiDAR point of unexpected type %s in scan at %.6f",
+                    type(point).__name__,
+                    message.timestamp,
+                )
                 invalid_points += 1
 
         if invalid_points:
